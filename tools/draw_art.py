@@ -17,7 +17,7 @@ PAPER = "#FAF9F5"
 RED = "#D9302B"
 MUTED = "#5E5D59"
 TINT = "#EBE9DF"  # same as --card on the page
-LINE = 4.5
+LINE = 2.6
 
 
 def resample(points, step, closed=False):
@@ -81,6 +81,24 @@ def brush(*points, w=LINE, fill=INK, boil=False):
     return f'<g class="boil" fill="{fill}">{frames}</g>'
 
 
+def stroke(w, fill):
+    return f'fill="none" stroke="{fill}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"'
+
+
+def pen(*points, w=LINE, fill=INK):
+    """A fine, exact line for the diagrams."""
+    pts = points if len(points) == 2 else resample(points, 6)
+    return f'<path {stroke(w, fill)} d="{path(pts)[:-1]}"/>'
+
+
+def spot(x, y, r, fill=INK):
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}"/>'
+
+
+def plate(x, y, w, h, r=4, fill=INK):
+    return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r}" fill="{fill}"/>'
+
+
 def straight(*points, **kw):
     """Corner to corner, one stroke per side, so boxes keep their corners."""
     return "".join(brush(a, b, **kw) for a, b in zip(points, points[1:]))
@@ -106,13 +124,11 @@ def disc(x, y, r, ry=None, n=26, **kw):
     return cut(*[(x + r * math.cos(a), y + ry * math.sin(a)) for a in turn], **kw)
 
 
-def ring(x, y, r, ry=None, w=LINE, **kw):
-    ry = ry or r
-    turn = [i / 10 * 2 * math.pi - 1.3 for i in range(11)]
-    return brush(*[(x + r * math.cos(a), y + ry * math.sin(a)) for a in turn], w=w, **kw)
+def ring(x, y, r, ry=None, w=LINE, fill=INK):
+    return f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{ry or r}" {stroke(w, fill)}/>'
 
 
-def text(x, y, s, size=30, weight=650, anchor="middle", fill=INK, extra=""):
+def text(x, y, s, size=30, weight=400, anchor="middle", fill=INK, extra=""):
     return (f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" '
             f'text-anchor="{anchor}" fill="{fill}" {extra}>{s}</text>')
 
@@ -139,78 +155,63 @@ def at(x, y, body, turn=0, scale=1):
 
 
 def tick(x, y, size=1.0, w=LINE, fill=INK):
-    return brush((x - 10 * size, y), (x - 3 * size, y + 8 * size), (x + 11 * size, y - 10 * size), w=w, fill=fill)
+    return pen((x - 10 * size, y), (x - 3 * size, y + 8 * size), (x + 11 * size, y - 10 * size), w=w, fill=fill)
 
 
 def cross(x, y, r=12, w=LINE, fill=RED):
-    return brush((x - r, y - r), (x + r, y + r), w=w, fill=fill) + brush((x + r, y - r), (x - r, y + r), w=w, fill=fill)
+    return pen((x - r, y - r), (x + r, y + r), w=w, fill=fill) + pen((x + r, y - r), (x - r, y + r), w=w, fill=fill)
 
 
 def card(x, y, w, h, r=14, line=LINE, fill=PAPER, ink=INK):
-    """Rounded box with one continuous pen line around it."""
-    corners = ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180))
-    edge = []
-    for cx, cy, start in corners:
-        for k in range(5):
-            angle = math.radians(start + k * 22.5)
-            edge.append((cx + r * math.cos(angle), cy + r * math.sin(angle)))
-    edge.append(edge[0])
-    # points along the sides keep the curve from bulging between corners
-    dense = []
-    for a, b in zip(edge, edge[1:]):
-        n = max(1, int(math.dist(a, b) / 24))
-        dense += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
-    dense.append(edge[-1])
-    return f'<path fill="{fill}" d="{path(edge)}"/>' + brush(*dense, w=line, fill=ink)
+    return (f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r}" fill="{fill}" '
+            f'stroke="{ink}" stroke-width="{line}"/>')
 
 
 def wire(*points, head=True, fill=INK, w=LINE):
     """Straight connector with square turns and a small arrow head."""
-    body = straight(*points, w=w, fill=fill)
+    line = "M" + "L".join(f"{x} {y}" for x, y in points)
     if head:
         (ax, ay), (bx, by) = points[-2:]
         d = math.dist((ax, ay), (bx, by))
         ux, uy = (bx - ax) / d, (by - ay) / d
-        for side in (-1, 1):
-            body += brush((bx - ux * 13 - uy * 9 * side, by - uy * 13 + ux * 9 * side), (bx, by), w=w, fill=fill)
-    return body
+        left, right = [(bx - ux * 12 - uy * 8 * side, by - uy * 12 + ux * 8 * side) for side in (-1, 1)]
+        line += f"M{left[0]:.1f} {left[1]:.1f}L{bx} {by}L{right[0]:.1f} {right[1]:.1f}"
+    return f'<path {stroke(w, fill)} d="{line}"/>'
+
+
+def shape(x, y, d, w=2.3):
+    return f'<path transform="translate({x} {y})" {stroke(w, INK)} d="{d}"/>'
 
 
 def icon_person(x, y):
-    return (ring(x, y - 11, 10, w=4) + brush((x - 19, y + 22), (x - 16, y + 9), (x, y + 4), (x + 16, y + 9), (x + 19, y + 22), w=4))
+    return ring(x, y - 11, 10, w=2.3) + shape(x, y, "M-20 21C-20 8-11 4 0 4S20 8 20 21")
 
 
 def icon_pay(x, y):
-    return card(x - 22, y - 16, 44, 32, r=5, line=4) + brush((x - 21, y - 4), (x + 21, y - 4), w=5) + brush((x - 13, y + 7), (x - 2, y + 7), w=3.5)
+    return card(x - 23, y - 17, 46, 34, r=6, line=2.3) + shape(x, y, "M-23-6H23M-13 7H-3")
 
 
 def icon_db(x, y):
-    b = ring(x, y - 15, 18, 7, w=4)
-    for side in (-1, 1):
-        b += brush((x + 18 * side, y - 14), (x + 18 * side, y + 15), w=4)
-    for dy in (1, 15):
-        b += brush((x - 18, y + dy), (x - 9, y + dy + 6), (x, y + dy + 7), (x + 9, y + dy + 6), (x + 18, y + dy), w=4)
-    return b
+    return shape(x, y, "M-18-15C-18-25 18-25 18-15S-18-5-18-15V15C-18 25 18 25 18 15V-15M-18 0C-18 10 18 10 18 0")
 
 
 def icon_screen(x, y):
-    return card(x - 22, y - 17, 44, 34, r=5, line=4)
+    return card(x - 23, y - 17, 46, 34, r=6, line=2.3)
 
 
 def icon_laptop(x, y):
-    return card(x - 18, y - 17, 36, 26, r=4, line=4) + brush((x - 25, y + 16), (x + 25, y + 16), w=5)
+    return card(x - 18, y - 18, 36, 27, r=5, line=2.3) + shape(x, y, "M-26 17H26")
 
 
 def icon_cloud(x, y):
-    return brush((x - 16, y + 14), (x - 25, y + 4), (x - 17, y - 6), (x - 8, y - 15), (x + 6, y - 15), (x + 13, y - 6),
-                 (x + 24, y - 1), (x + 23, y + 11), (x + 14, y + 14), (x - 14, y + 14), w=4)
+    return shape(x, y, "M-14 15H13A10 10 0 0 0 15-5A15 15 0 0 0-13-8A12 12 0 0 0-14 15Z")
 
 
 def node(x, y, w, h, icon, title, sub):
     """Card with an icon, a name and one line under it."""
     mid = y + h / 2
     return (card(x, y, w, h) + icon(x + 36, mid)
-            + text(x + 70, mid - 3, title, 26, 700, "start") + text(x + 70, mid + 26, sub, 24, 450, "start", MUTED))
+            + text(x + 70, mid - 3, title, 26, 400, "start") + text(x + 70, mid + 26, sub, 24, 400, "start", MUTED))
 
 
 def svg(name, title, body, view="0 0 800 800"):
@@ -220,24 +221,24 @@ def svg(name, title, body, view="0 0 800 800"):
 
 
 def letter():
-    return card(-21, -15, 42, 30, r=4, line=4) + brush((-19, -12), (0, 3), (19, -12), w=3.5)
+    return card(-21, -15, 42, 30, r=4, line=2.3) + pen((-19, -12), (0, 3), (19, -12), w=2)
 
 
 def note():
-    return card(-16, -20, 32, 40, r=4, line=4) + brush((-8, -7), (8, -7), w=3.5) + brush((-8, 4), (4, 4), w=3.5)
+    return card(-16, -20, 32, 40, r=4, line=2.3) + pen((-8, -7), (8, -7), w=2) + pen((-8, 4), (4, 4), w=2)
 
 
 def coin():
-    return disc(0, 0, 17) + ring(0, 0, 17, w=4) + brush((0, -7), (0, 7), w=4)
+    return spot(0, 0, 17, PAPER) + ring(0, 0, 17, w=2.3) + pen((0, -7), (0, 7), w=2.3)
 
 
 def key():
-    return (disc(-12, 0, 14) + ring(-12, 0, 11, w=4.5) + brush((0, 0), (26, 0), w=4.5)
-            + brush((18, 1), (18, 10), w=4) + brush((26, 1), (26, 8), w=4))
+    return (spot(-12, 0, 13, PAPER) + ring(-12, 0, 11, w=2.6) + pen((0, 0), (26, 0), w=2.6)
+            + pen((18, 1), (18, 10), w=2.3) + pen((26, 1), (26, 8), w=2.3))
 
 
 def dot():
-    return disc(0, 0, 9, fill=INK)
+    return spot(0, 0, 6.5)
 
 
 def oner():
@@ -247,23 +248,23 @@ def oner():
     b += nod("2", node(560, 92, 236, 96, icon_pay, "FreedomPay", "payments"), 0.7)
     b += nod("4", node(4, 352, 236, 96, icon_db, "PostgreSQL", "entitlements"), 0.8)
     b += nod("6", node(560, 352, 236, 96, icon_screen, "Kinescope", "DRM video"))
-    b += on("1 2 3 4 5", brush((591, 393), (591, 408), w=4) + brush((601, 393), (601, 408), w=4))
-    b += on("6", cut((590, 390), (605, 400), (590, 411), fill=INK, rough=0.3), "pop", 1.0)
+    b += on("1 2 3 4 5", pen((591, 393), (591, 408), w=2.3) + pen((601, 393), (601, 408), w=2.3))
+    b += on("6", cut((590, 390), (605, 400), (590, 411), fill=INK, rough=0), "pop", 1.0)
 
-    b += card(298, 30, 204, 480, line=5.5)
-    b += text(400, 82, "ONER API", 30, 750) + brush((322, 106), (478, 106), w=3)
+    b += card(298, 30, 204, 480, line=2.8)
+    b += text(400, 82, "ONER API", 30, 400) + pen((322, 106), (478, 106), w=1.8)
     rows = [("order", "1 2 3 4 5 6", 0.8), ("signature", "3 4 5 6", 0.9), ("amount", "3 4 5 6", 1.1),
             ("duplicate", "3 4 5 6", 1.3), ("access", "4 5 6", 0.2), ("owner", "5 6", 0.2)]
     for i, (name, steps, delay) in enumerate(rows):
         y = 152 + i * 62
-        b += card(322, y - 14, 28, 28, r=5, line=3.5) + text(364, y + 8, name, 25, 550, "start")
-        b += on(steps, tick(336, y, 0.85, 4.5), "pop", delay)
+        b += card(322, y - 14, 28, 28, r=5, line=2) + text(364, y + 8, name, 25, 400, "start")
+        b += on(steps, tick(336, y, 0.85, 2.6), "pop", delay)
 
-    b += go("1", (122, 140), (298, 140), note()) + go("1", (122, 140), (268, 140), note(), 1.4, stay=True)
-    b += on("1", at(268, 140, cross(0, 0, 18, 6)), "pop", 2.4)
+    b += go("1", (122, 140), (298, 140), note()) + go("1", (122, 140), (268, 108), note(), 1.4, stay=True)
+    b += on("1", at(268, 108, cross(0, 0, 15, 2.8)), "pop", 2.4)
     b += go("2", (400, 140), (650, 140), coin())
-    b += go("3", (670, 140), (502, 140), letter()) + go("3", (670, 140), (532, 140), letter(), 1.6, stay=True)
-    b += on("3", at(532, 140, cross(0, 0, 18, 6)), "pop", 2.6)
+    b += go("3", (670, 140), (502, 140), letter()) + go("3", (670, 140), (532, 108), letter(), 1.6, stay=True)
+    b += on("3", at(532, 108, cross(0, 0, 15, 2.8)), "pop", 2.6)
     b += go("4", (400, 400), (122, 400), key()) + go("5", (298, 140), (122, 140), key())
     b += go("6", (670, 400), (502, 400), letter())
     svg("oner", "Diagram of the ONER backend: a student, FreedomPay, PostgreSQL and Kinescope connected to one API that ticks off its checks", b, "0 0 800 540")
@@ -277,42 +278,42 @@ TOKENS = ["Once", "upon", "a", "time", ",", "a", "little", "fox", "named", "Pip"
 def failover():
     def worker(x, name, states, dead):
         b = card(x, 30, 320, 132)
-        b += brush((x + 78, 66), (x + 78, 52), w=4) + disc(x + 78, 49, 5, fill=INK, n=12)
-        b += card(x + 36, 66, 84, 70, r=12, line=4.5)
-        eyes = disc(x + 62, 96, 5.5, fill=INK) + disc(x + 94, 96, 5.5, fill=INK)
-        awake = eyes + brush((x + 66, 115), (x + 78, 120), (x + 90, 115), w=4)
-        asleep = "".join(brush((x + d - 8, 95), (x + d, 99), (x + d + 8, 95), w=4) for d in (62, 94)) + brush((x + 70, 117), (x + 86, 117), w=4)
-        ko = cross(x + 62, 96, 7, 4) + cross(x + 94, 96, 7, 4) + brush((x + 66, 120), (x + 78, 114), (x + 90, 120), w=4)
+        b += pen((x + 78, 66), (x + 78, 52), w=2.3) + spot(x + 78, 49, 5)
+        b += card(x + 36, 66, 84, 70, r=12, line=2.6)
+        eyes = spot(x + 62, 96, 5) + spot(x + 94, 96, 5)
+        awake = eyes + pen((x + 66, 115), (x + 78, 120), (x + 90, 115), w=2.3)
+        asleep = "".join(pen((x + d - 8, 95), (x + d, 99), (x + d + 8, 95), w=2.3) for d in (62, 94)) + pen((x + 70, 117), (x + 86, 117), w=2.3)
+        ko = cross(x + 62, 96, 7, 2.3) + cross(x + 94, 96, 7, 2.3) + pen((x + 66, 120), (x + 78, 114), (x + 90, 120), w=2.3)
         b += on("1 2", awake) + on("3 4 5 6", ko) if dead else on("1 2 3", asleep) + on("4 5 6", awake)
-        b += text(x + 146, 94, name, 29, 700, "start")
+        b += text(x + 146, 94, name, 29, 400, "start")
         for steps, label in states:
-            b += on(steps, text(x + 146, 126, label, 25, 450, "start", RED if label.startswith("killed") else MUTED))
+            b += on(steps, text(x + 146, 126, label, 25, 400, "start", RED if label.startswith("killed") else MUTED))
         return b
 
     b = wire((190, 162), (190, 262), (306, 262), head=False) + wire((494, 262), (610, 262), (610, 162), head=False)
     b += nod("2", worker(30, "Worker A", [("1", "ready"), ("2", "streaming"), ("3 4 5 6", "killed")], True))
     b += nod("4 5", worker(450, "Worker B", [("1 2 3", "standby"), ("4", "replaying"), ("5", "streaming"), ("6", "done")], False))
-    b += on("3 4 5 6", card(168, 190, 44, 44, r=22, line=4, ink=RED) + cross(190, 212, 11, 5), "pop")
-    b += nod("2 4 5", card(306, 226, 188, 72) + text(400, 272, "Router", 30, 700))
+    b += on("3 4 5 6", card(168, 190, 44, 44, r=22, line=2.3, ink=RED) + cross(190, 212, 11, 2.8), "pop")
+    b += nod("2 4 5", card(306, 226, 188, 72) + text(400, 272, "Router", 30, 400))
 
-    b += text(30, 352, "Token log", 26, 700, "start") + text(152, 352, "about 1 KB", 24, 450, "start", MUTED)
-    b += on("6", tick(566, 344, 1.1, 5.5) + text(770, 352, "SHA-256 match", 24, 650, "end"), "pop", 0.3)
+    b += text(30, 352, "Token log", 26, 400, "start") + text(152, 352, "about 1 KB", 24, 400, "start", MUTED)
+    b += on("6", tick(566, 344, 1.1, 3.2) + text(770, 352, "SHA-256 match", 24, 400, "end"), "pop", 0.3)
     b += card(30, 370, 740, 174, r=12)
     for i in range(1, 6):
-        b += brush((30 + i * 740 / 6, 374), (30 + i * 740 / 6, 540), w=2.5, fill="#CFCCC0")
+        b += pen((30 + i * 740 / 6, 374), (30 + i * 740 / 6, 540), w=1.4, fill="#CFCCC0")
     for i in (1, 2):
-        b += brush((34, 370 + i * 58), (766, 370 + i * 58), w=2.5, fill="#CFCCC0")
+        b += pen((34, 370 + i * 58), (766, 370 + i * 58), w=1.4, fill="#CFCCC0")
     for i, token in enumerate(TOKENS):
         col, row = i % 6, i // 6
         x, y = 30 + col * 740 / 6, 370 + row * 58
         mid = x + 740 / 12
         if i < 4:
-            b += on("1 2 3 4 5 6", text(mid, y + 38, token, 26, 500, fill=MUTED), "word", 0.2 + i * 0.12)
+            b += on("1 2 3 4 5 6", text(mid, y + 38, token, 26, 400, fill=MUTED), "word", 0.2 + i * 0.12)
         elif i < 10:
-            b += on("2 3 4 5 6", box(x + 7, y + 7, 740 / 6 - 14, 44, fill=TINT, rough=0.6) + text(mid, y + 38, token, 26, 600), "word", 0.3 + (i - 4) * 0.4)
-            b += on("4", card(x + 7, y + 7, 740 / 6 - 14, 44, r=6, line=4, fill="none"), "pop", 0.3 + (i - 4) * 0.25)
+            b += on("2 3 4 5 6", plate(x + 6, y + 6, 740 / 6 - 12, 46, 6, TINT) + text(mid, y + 38, token, 26, 400), "word", 0.3 + (i - 4) * 0.4)
+            b += on("4", card(x + 6, y + 6, 740 / 6 - 12, 46, r=6, line=2.3, fill="none"), "pop", 0.3 + (i - 4) * 0.25)
         else:
-            b += on("5 6", box(x + 7, y + 7, 740 / 6 - 14, 44, fill=INK, rough=0.6) + text(mid, y + 38, token, 26, 600, fill=PAPER), "word", 0.3 + (i - 10) * 0.34)
+            b += on("5 6", plate(x + 6, y + 6, 740 / 6 - 12, 46, 6) + text(mid, y + 38, token, 26, 400, fill=PAPER), "word", 0.3 + (i - 10) * 0.34)
 
     b += "".join(go("2", (190, 170), (190, 262), dot(), i * 0.45) + go("2", (190, 262), (306, 262), dot(), 0.9 + i * 0.45) for i in range(4))
     b += "".join(go("4", (494, 262), (610, 262), dot(), i * 0.3) + go("4", (610, 262), (610, 170), dot(), 0.9 + i * 0.3) for i in range(5))
@@ -324,31 +325,31 @@ def thinkcoder():
     b = wire((306, 78), (262, 78)) + wire((494, 78), (538, 78))
     b += nod("2", node(14, 30, 246, 96, icon_laptop, "Local Qwen", "free, first"), 1.2)
     b += nod("4", node(540, 30, 246, 96, icon_cloud, "Gemini", "paid, retry"), 1.2)
-    b += nod("2 4", card(306, 38, 188, 80) + text(400, 88, "LiteLLM", 30, 700))
+    b += nod("2 4", card(306, 38, 188, 80) + text(400, 88, "LiteLLM", 30, 400))
 
-    b += card(14, 190, 772, 332, r=18, line=3.5, fill="none") + text(176, 232, "LangGraph", 27, 700, "start")
-    b += text(760, 232, "one session per problem", 24, 450, "end", MUTED)
+    b += card(14, 190, 772, 332, r=18, line=2, fill="none") + text(176, 232, "LangGraph", 27, 400, "start")
+    b += text(760, 232, "one session per problem", 24, 400, "end", MUTED)
     b += wire((400, 118), (400, 158), (132, 158), (132, 258))
     b += wire((224, 356), (298, 356)) + wire((500, 356), (574, 356))
 
-    b += nod("2 4", card(40, 260, 184, 192)) + text(132, 300, "Write", 28, 700)
+    b += nod("2 4", card(40, 260, 184, 192)) + text(132, 300, "Write", 28, 400)
     b += on("1", at(132, 378, note(), scale=1.5), "pop", 0.9)
     for i, (indent, width) in enumerate(((0, 84), (20, 92), (20, 60), (0, 70))):
-        line = brush((72 + indent, 334 + i * 28), (72 + indent + width, 334 + i * 28), w=5)
+        line = pen((72 + indent, 334 + i * 28), (72 + indent + width, 334 + i * 28), w=2.8)
         b += on("2 3 4 5", line, "word", 1.8 + i * 0.2)
-    b += on("3", brush((72, 430), (94, 425), (116, 431), (142, 426), w=4.5, fill=RED), "wipe", 2.0)
+    b += on("3", pen((72, 430), (94, 425), (116, 431), (142, 426), w=2.6, fill=RED), "wipe", 2.0)
 
-    b += nod("3", card(300, 260, 200, 192), 0.8) + text(400, 300, "Check", 28, 700)
+    b += nod("3", card(300, 260, 200, 192), 0.8) + text(400, 300, "Check", 28, 400)
     for i, name in enumerate(("syntax", "complete", "matches")):
         y = 338 + i * 40
-        b += card(322, y - 13, 26, 26, r=5, line=3.5) + text(364, y + 8, name, 25, 550, "start")
-        b += on("3", tick(335, y, 0.8, 4.5) if i < 2 else cross(335, y, 8, 5), "pop", 1.0 + i * 0.35)
+        b += card(322, y - 13, 26, 26, r=5, line=2) + text(364, y + 8, name, 25, 400, "start")
+        b += on("3", tick(335, y, 0.8, 2.6) if i < 2 else cross(335, y, 8, 2.8), "pop", 1.0 + i * 0.35)
 
-    b += nod("5", card(576, 260, 184, 192), 0.9) + text(668, 300, "Save", 28, 700)
+    b += nod("5", card(576, 260, 184, 192), 0.9) + text(668, 300, "Save", 28, 400)
     for i in range(3):
-        b += card(606, 326 + i * 38, 124, 28, r=6, line=3.5) if i < 2 else on("5", card(606, 402, 124, 28, r=6, line=3.5, fill=INK), "pop", 1.2)
+        b += card(606, 326 + i * 38, 124, 28, r=6, line=2) if i < 2 else on("5", card(606, 402, 124, 28, r=6, line=2, fill=INK), "pop", 1.2)
 
-    b += on("4", wire((400, 452), (400, 496), (132, 496), (132, 456), fill=RED, w=5) + text(266, 486, "retry", 25, 650, fill=RED), "pop")
+    b += on("4", wire((400, 452), (400, 496), (132, 496), (132, 456), fill=RED, w=2.8) + text(266, 486, "retry", 25, 400, fill=RED), "pop")
 
     b += go("1", (-20, 356), (132, 378), note())
     b += go("2", (132, 258), (132, 158), dot()) + go("2", (132, 158), (400, 158), dot(), 0.5) + go("2", (306, 78), (262, 78), dot(), 1.1)
@@ -399,7 +400,7 @@ def heart():
     turn = [i / 120 * 2 * math.pi for i in range(120)]
     b = cut(*[heart_curve(t, 13.4) for t in turn], rough=0)
     rim = [heart_curve(0.03 + i / 60 * 6.22, 13.4) for i in range(61)]
-    b += brush(*rim, w=5)
+    b += pen(*rim, w=2.8)
 
     spots = heart_spots(60)
     assert len(spots) == 60, len(spots)
@@ -411,14 +412,14 @@ def heart():
         if 3 in bad:
             bad.append(5)
         if bad:
-            mark = f'<circle cx="{x:.0f}" cy="{y:.0f}" r="13" fill="{RED}"/>' + cross(x, y, 4.5, 3, PAPER)
+            mark = f'<circle cx="{x:.0f}" cy="{y:.0f}" r="13" fill="{RED}"/>' + cross(x, y, 4.5, 1.8, PAPER)
             b += on(" ".join(map(str, bad)), mark, "pop", delay + 0.5)
 
     scores = (("1", "60", "patients held out", ""), ("2", "52", "of 60 right", "Logistic, C=1"), ("3", "54", "of 60 right", "Logistic, C=0.1"),
               ("4", "51", "of 60 right", "XGBoost"), ("5", "54", "of 60 right", "best on test"))
     for steps, score, label, model in scores:
-        b += on(steps, text(536, 196, score, 104, 750, "start") + text(540, 238, label, 27, 500, "start")
-                + text(540, 276, model, 27, 700, "start"), delay=1.0 if model else 0)
+        b += on(steps, text(536, 196, score, 104, 300, "start") + text(540, 238, label, 27, 400, "start")
+                + text(540, 276, model, 27, 400, "start"), delay=1.0 if model else 0)
 
     # slope chart, train accuracy on the left and test accuracy on the right
     left, right = 130, 400
@@ -426,8 +427,8 @@ def heart():
     def y(pct):
         return 690 - (pct - 84) * 14
 
-    b += text(left, 430, "train", 25, 500, fill=MUTED) + text(right, 430, "test", 25, 500, fill=MUTED)
-    b += brush((left, 446), (left, 704), w=2.5) + brush((right, 446), (right, 704), w=2.5)
+    b += text(left, 430, "train", 25, 400, fill=MUTED) + text(right, 430, "test", 25, 400, fill=MUTED)
+    b += pen((left, 446), (left, 704), w=1.4) + pen((right, 446), (right, 704), w=1.4)
     rows = [
         (2, "Logistic, C=1", 86.9, 86.7, "#8A8880", -4, -1),
         (3, "Logistic, C=0.1", 86.1, 90.0, INK, 14, 0),
@@ -437,10 +438,10 @@ def heart():
         steps = " ".join(str(n) for n in range(step, 6))
         a, z = (left, y(train)), (right, y(test))
         mark = "".join(f'<circle cx="{px}" cy="{py:.0f}" r="8" fill="{color}" stroke="{TINT}" stroke-width="2.5"/>' for px, py in (a, z))
-        line = brush(a, ((left + right) / 2, (a[1] + z[1]) / 2), z, w=5, fill=color)
+        line = pen(a, ((left + right) / 2, (a[1] + z[1]) / 2), z, w=2.8, fill=color)
         b += on(steps, line + mark, "wipe", 0.8)
-        b += on(steps, text(left - 20, round(a[1] + 9 + dy1), f"{train:.1f}%", 25, 550, "end"), delay=0.8)
-        b += on(steps, text(right + 22, round(z[1] + 9 + dy2), f"{name}, {test:.1f}%", 26, 650, "start"), delay=1.5)
+        b += on(steps, text(left - 20, round(a[1] + 9 + dy1), f"{train:.1f}%", 25, 400, "end"), delay=0.8)
+        b += on(steps, text(right + 22, round(z[1] + 9 + dy2), f"{name}, {test:.1f}%", 26, 400, "start"), delay=1.5)
     svg("heart", "Drawing of a heart made of 60 test patients, above a chart of train and test accuracy for three models", b, "0 0 800 724")
 
 
@@ -504,5 +505,7 @@ def novel():
 
 
 OUT.mkdir(exist_ok=True)
-for draw in (oner, failover, thinkcoder, heart, face, duck, novel):
+# each drawing has its own seed, so editing one never redraws another
+for draw, seed in ((oner, 0), (failover, 0), (thinkcoder, 0), (heart, 0), (face, 263), (duck, 308), (novel, 325)):
+    _seed = seed
     draw()
