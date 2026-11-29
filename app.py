@@ -36,12 +36,11 @@ def home():
         "index.html",
         profile=content.PROFILE,
         hero_chips=content.HERO_CHIPS,
-        stack=content.STACK,
         tabs=content.PROJECT_TABS,
         projects=content.PROJECTS,
         awards=content.AWARDS,
-        about=content.ABOUT,
         timeline=content.TIMELINE,
+        skills=content.SKILLS,
         contact_blurb=content.CONTACT_BLURB,
     )
 
