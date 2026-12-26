@@ -388,46 +388,38 @@ def failover():
 
 def thinkcoder():
     b = begin("thinkcoder")
-    b += groove((310, 74), (256, 74)) + groove((490, 74), (544, 74))
-    b += well(10, 176, 780, 338, 24, "#E1DED1")
-    b += text(400, 217, "LangGraph, one session per problem", 24, 400, fill=MUTED)
-    b += groove((400, 116), (400, 146), (134, 146), (134, 244), head=False)
-    b += groove((224, 350), (304, 350)) + groove((496, 350), (576, 350))
+    b += groove((198, 164), (296, 164))
+    b += groove((488, 164), (526, 164), (526, 80), (566, 80), head=False) + groove((526, 164), (526, 248), (566, 248), head=False)
 
-    def red_retry(body):
-        return on("4", body, "pop")
+    def route(steps, y, key):
+        """Balls from the question, through the router, up or down to a model."""
+        out = ""
+        for i in range(3):
+            d = i * 0.5
+            out += go(steps, (180, 164), (320, 164), ball(key=key), d)
+            out += go(steps, (470, 164), (526, 164), ball(key=key), 1.0 + d) + go(steps, (526, 164), (526, y), ball(key=key), 1.6 + d)
+            out += go(steps, (526, y), (600, y), ball(key=key), 2.2 + d)
+        return out
 
-    b += red_retry(groove((400, 440), (400, 486), (134, 486), (134, 440), fill="#E9A5A0", mark=RED, head=False)
-                   + text(267, 474, "retry", 25, 400, fill="#B3221E"))
-    b += go("1", (-30, 350), (134, 350), note())
-    b += go("2", (134, 240), (134, 146), ball()) + go("2", (134, 146), (400, 146), ball(), 0.5) + go("2", (306, 74), (256, 74), ball(), 1.1)
-    b += go("3", (170, 350), (360, 350), note())
-    b += go("4", (400, 486), (134, 486), ball(0, 0, 9, "redball")) + go("4", (134, 146), (400, 146), ball(), 0.6) + go("4", (494, 74), (544, 74), ball(), 1.2)
-    # the stronger model's answer is saved as is, only the first answer is checked
-    b += go("5", (134, 350), (666, 350), note())
+    b += route("2", 80, "ball") + route("3", 248, "redball")
+    b += go("1", (-20, 164), (100, 164), ball()) + go("1", (-20, 164), (100, 164), ball(key="redball"), 0.6)
+    kinds = on("1 2 4", ball(46, 184, 8) + text(61, 192, "easy", 23, 400, "start", MUTED), delay=0.2)
+    kinds += on("1 3 4", ball(141, 184, 8, "redball") + text(156, 192, "hard", 23, 400, "start", MUTED), delay=0.2)
+    b += lift("1", slab(12, 112, 198, 104, text(111, 156, "Question", 27, 400) + at(-14, 0, kinds), r=16, deep=9))
+    b += lift("2 3", slab(296, 104, 194, 120, text(393, 157, "Router", 30, 400, fill=PAPER)
+                          + text(393, 190, "through LiteLLM", 22, 400, fill="#B0AEA5"), r=18, deep=12, tone="ink"), 0.6)
+    b += node("2", 562, 32, 230, 96, icon_laptop, "Local Qwen", "easy, free", 2.2)
+    b += node("3", 562, 200, 230, 96, icon_cloud, "Cloud", "hard, paid", 2.2)
 
-    b += node("2", 14, 26, 240, 96, icon_laptop, "Local Qwen", "free, first", 1.2)
-    b += node("4", 546, 26, 240, 96, icon_cloud, "Gemini", "paid, retry", 1.2)
-    b += lift("2 4", slab(306, 34, 188, 80, text(400, 84, "LiteLLM", 30, 400, fill=PAPER), r=18, deep=10, tone="ink"))
-
-    write = text(134, 286, "Write", 28, 400) + on("1", at(134, 360, note(), scale=1.3), "pop", 0.9)
-    for i, (indent, width) in enumerate(((0, 84), (20, 92), (20, 60), (0, 70))):
-        write += on("2 3 4 5", pen((74 + indent, 322 + i * 26), (74 + indent + width, 322 + i * 26), w=5), "word", 1.8 + i * 0.2)
-    write += on("3", pen((74, 416), (96, 411), (118, 417), (144, 412), w=3, fill=RED), "wipe", 2.0)
-    b += lift("2 4", slab(44, 246, 180, 188, write, r=16, deep=10))
-
-    rows = [("syntax", "3", 1.0, True), ("complete", "3", 1.35, True), ("matches", "3", 1.7, False)]
-    b += lift("3", slab(304, 246, 192, 188, text(400, 286, "Check", 28, 400) + checks(324, 324, rows, 40), r=16, deep=10), 0.8)
-
-    save = text(666, 286, "Save", 28, 400)
-    for i in range(3):
-        save += well(606, 306 + i * 40, 120, 30, 7)
-        if i < 2:
-            save += f'<rect x="610" y="{311 + i * 40}" width="112" height="22" rx="5" fill="#FFFFFF"/>'
-    save += on("5", f'<rect x="610" y="391" width="112" height="22" rx="5" fill="{use("ink")}"/>', "pop", 1.2)
-    b += lift("5", slab(576, 246, 180, 188, save, r=16, deep=10), 0.9)
-
-    svg("thinkcoder", "Diagram of a LangGraph pipeline that writes code through LiteLLM, checks it, retries on a stronger model and saves the answer", b, "0 0 800 534")
+    # estimated model spend, before = 100
+    for i, (name, share, tone) in enumerate((("Estimated spend before", 100, "paper"), ("With routing", 60, "ink"))):
+        y = 376 + i * 76
+        b += text(24, y - 8, name, 24, 400, "start", MUTED)
+        if i:
+            b += on("4", text(776, y - 8, "about 40% less", 25, 400, "end"), "word", 0.9)
+        b += well(24, y, 752, 32, 16)
+        b += on("4", slab(28, y + 3, 744 * share / 100, 22, r=11, deep=4, tone=tone, shadow=False), "wipe", 0.2 + i * 0.4)
+    svg("thinkcoder", "Diagram of a router that sends easy questions to a free local model and hard ones to a paid cloud model, with two bars showing estimated spend about 40% lower", b, "0 0 800 500")
 
 
 def text2sql():

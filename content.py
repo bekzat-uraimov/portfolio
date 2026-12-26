@@ -38,7 +38,7 @@ PROJECT_TABS = [
 # `art` is a drawing in templates/art, made by tools/draw_art.py. `steps` are the
 # captions of its animation, so their count has to match the steps in the drawing.
 # A still drawing has a `caption` instead.
-# `highlights` are two bullets from the resume, ThinkCoder has its own. They are printed as HTML, so <b> works.
+# `highlights` are two bullets from the resume. They are printed as HTML, so <b> works.
 PROJECTS = [
     {
         "title": "Fault-Tolerant LLM Inference Service",
@@ -109,12 +109,12 @@ PROJECTS = [
         "category": "AI Engineer Intern at Akyldoo, March to May 2026",
         "description": (
             "The AI coding assistant inside Akyldoo's coding practice platform. "
-            "I built the pipeline that writes the code, checks it, and retries when the check fails."
+            "I built the layer that decides which model answers each question."
         ),
-        "technologies": ["Python", "LangGraph", "LiteLLM", "Ollama"],
+        "technologies": ["Python", "LiteLLM", "Ollama"],
         "highlights": [
-            "Engineered the Python orchestration layer of ThinkCoder in LangGraph, reducing estimated model API spend by about <b>40%</b>",
-            "Added a validation step that catches broken syntax, cut-off output and code that doesn't match the request, then retries on the stronger model",
+            "Engineered the Python model routing layer of ThinkCoder, reducing estimated model API spend by about <b>40%</b>",
+            "Measured token usage per request to find what drove cost, then routed easy questions to a free local model (Qwen2.5-Coder on Ollama) and hard ones to a paid cloud model through LiteLLM",
         ],
         "links": [
             ("Akyldoo", "https://akyldoo.ai"),
@@ -124,11 +124,10 @@ PROJECTS = [
         "filter": "ai",
         "art": "thinkcoder",
         "steps": [
-            ("A request comes in", "Each problem has its own LangGraph session, so the history comes along."),
-            ("The local model writes first", "LiteLLM calls Qwen2.5-Coder on Ollama, which is free."),
-            ("The code gets checked", "Syntax, cut-off output, and whether it matches the request. A pass goes straight to save. This one fails."),
-            ("Retry on a stronger model", "LiteLLM sends the same history to Gemini, so only failed answers need the paid model."),
-            ("The answer is saved", "It joins the session, and the next message builds on it."),
+            ("A question comes in", "Easy or hard, it goes to the router first."),
+            ("Easy ones go to the free model", "Qwen2.5-Coder runs locally on Ollama."),
+            ("Hard ones go to the paid model", "It runs in the cloud, so only hard questions use the paid API."),
+            ("Lower model spend", "About 40% less, by estimate."),
         ],
     },
 ]
@@ -174,7 +173,7 @@ AWARDS = [
 TIMELINE = [
     {"when": "Now", "title": "Bellevue College, BS in Computer Science", "detail": "GPA 3.65, expected June 2028. Data Structures (C++), Object-Oriented Programming (Java), Python for Data Science, Programming Languages, Computer Architecture I, Cloud Computing"},
     {"when": "May to December 2026", "title": "ONER, Software Engineer", "detail": "Backend of a filmmaking course platform"},
-    {"when": "March to May 2026", "title": "Akyldoo, AI Engineer Intern", "detail": "LangGraph pipeline for ThinkCoder"},
+    {"when": "March to May 2026", "title": "Akyldoo, AI Engineer Intern", "detail": "Model routing for ThinkCoder, an AI coding assistant"},
     {"when": "2021 to 2023", "title": "Antares and Mostcreative Agency, Video Editor and Colorist", "detail": "Led shoots with crews of 6 to 9 people and planned each commercial with the client, from idea to final color grade. Trained junior editors and delivered client projects on deadline through feedback and revision rounds"},
 ]
 
