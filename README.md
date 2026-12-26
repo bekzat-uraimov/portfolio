@@ -70,7 +70,7 @@ everything to it. No `vercel.json`, no `api/` wrapper, no Procfile, no gunicorn.
 ├── tools/
 │   └── draw_art.py            # draws templates/art
 ├── app.py
-├── content.py                 # everything a recruiter reads, bullets match the resume
+├── content.py                 # everything a recruiter reads, bullets come from the resume
 ├── requirements.txt
 └── README.md
 ```

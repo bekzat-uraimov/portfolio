@@ -38,6 +38,7 @@ def home():
         hero_chips=content.HERO_CHIPS,
         tabs=content.PROJECT_TABS,
         projects=content.PROJECTS,
+        small_projects=content.SMALL_PROJECTS,
         awards=content.AWARDS,
         timeline=content.TIMELINE,
         skills=content.SKILLS,
